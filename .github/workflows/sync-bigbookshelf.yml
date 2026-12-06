@@ -20,9 +20,14 @@ jobs:
 
       - name: Get latest release from Bigbookshelf
         id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           REPO="KTheMan/bigbookshelf"
-          RELEASE_DATA=$(curl -s https://api.github.com/repos/$REPO/releases/latest)
+          RELEASE_DATA=$(curl --fail --silent --show-error --retry 3 --max-time 30 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/releases/latest")
 
           TAG=$(echo "$RELEASE_DATA" | jq -r '.tag_name')
           # webOS requires appinfo.json's version to be plain numeric
@@ -50,7 +55,8 @@ jobs:
           # source tree, since the repo's root-level appinfo.json isn't
           # necessarily what the build actually packages
           SCRATCH=$(mktemp -d)
-          curl -sL -o "$SCRATCH/bigbookshelf.ipk" "$IPK_URL"
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 \
+            --output "$SCRATCH/bigbookshelf.ipk" "$IPK_URL"
           (cd "$SCRATCH" && ar x bigbookshelf.ipk data.tar.gz)
           APPINFO=$(tar -xzO -f "$SCRATCH/data.tar.gz" usr/palm/applications/com.bigbookshelf.tv/appinfo.json)
           rm -rf "$SCRATCH"
